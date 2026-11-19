@@ -1,0 +1,64 @@
+
+touch /run/utsns/r1
+touch /run/utsns/r2
+touch /run/utsns/r3
+
+unshare --uts=/run/utsns/r1 hostname R1
+unshare --uts=/run/utsns/r2 hostname R2
+unshare --uts=/run/utsns/r3 hostname R3
+
+ip netns add r1
+ip netns add r2
+ip netns add r3
+
+ip link add eth0 addr 02:00:00:01:0e:00 netns r1  type veth  peer name eth0 addr 02:00:00:02:0e:00 netns r2
+ip link add eth1 addr 02:00:00:02:0e:01 netns r2  type veth  peer name eth1 addr 02:00:00:03:0e:01 netns r3
+
+nsenter --uts=/run/utsns/r1 /usr/lib/frr/frrinit.sh start r1
+nsenter --uts=/run/utsns/r2 /usr/lib/frr/frrinit.sh start r2
+nsenter --uts=/run/utsns/r3 /usr/lib/frr/frrinit.sh start r3
+
+ip netns exec r1 bash -c 'echo 1 > /proc/sys/net/ipv4/ip_forward'
+ip netns exec r2 bash -c 'echo 1 > /proc/sys/net/ipv4/ip_forward'
+ip netns exec r3 bash -c 'echo 1 > /proc/sys/net/ipv4/ip_forward'
+
+
+
+nsenter --uts=/run/utsns/r1 vtysh -N r1
+
+nsenter --uts=/run/utsns/r2 vtysh -N r2
+
+nsenter --uts=/run/utsns/r3 vtysh -N r3
+
+
+
+ip netns exec r1 ip link set lo up
+ip netns exec r2 ip link set lo up
+
+
+ip netns exec r1 ip addr add 1.1.1.1 dev lo
+ip netns exec r2 ip addr add 2.2.2.2 dev lo
+
+
+ip link add e12a addr 02:00:0e:01:02:0a netns r1  type veth  peer name e12b addr 02:00:0e:01:02:0b netns r2
+
+ip netns exec r1 ip addr add 10.1.2.1/30 dev e12a
+ip netns exec r2 ip addr add 10.1.2.2/30 dev e12b
+
+ip netns exec r1 ip link set e12a up
+ip netns exec r2 ip link set e12b up
+
+
+ip netns exec r1 ip r
+ip netns exec r2 ip r
+
+ip netns exec r1 ip a
+ip netns exec r2 ip a
+
+
+/usr/lib/frr/frrinit.sh stop r1
+/usr/lib/frr/frrinit.sh stop r2
+
+ip netns delete r1
+ip netns delete r2
+
