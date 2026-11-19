@@ -1,0 +1,46 @@
+
+ip netns list
+
+for i in $(ip netns list); do ip netns delete $i; done
+
+ip netns add R1
+ip netns add R2
+ip netns add R3
+
+ip -n R1 link add veth1b type veth peer name veth1a
+
+ip -n R2 link add veth2b type veth peer name veth2a
+
+
+
+ip -n R1 l set lo up
+ip -n R1 l set veth1a up
+ip -n R1 l set veth1b netns R2
+
+ip -n R2 l set lo up
+ip -n R2 l set veth1b up
+ip -n R2 l set veth2a up
+ip -n R2 l set veth2b netns R3
+
+ip -n R3 l set lo up
+ip -n R3 l set veth2b up
+
+ip -n R1 addr add 169.254.1.1/30 dev veth1a
+ip -n R2 addr add 169.254.1.2/30 dev veth1b
+
+ip -n R2 addr add 169.254.2.1/30 dev veth2a
+ip -n R3 addr add 169.254.2.2/30 dev veth2b
+
+ip netns exec R1 ping -c2 169.254.1.2
+ip netns exec R2 ping -c2 169.254.2.2
+
+ip -n R1 r add default via 169.254.1.2
+ip -n R3 r add default via 169.254.2.1
+
+ip netns exec R2 sh -c 'echo 1 > /proc/sys/net/ipv4/ip_forward'
+
+ip netns exec R1 ping -c2 169.254.2.2
+
+ip -n R1 l
+ip -n R2 l
+ip -n R3 l
