@@ -1,0 +1,27 @@
+#!/bin/bash
+#
+
+if [ $# -lt 1 ]; then
+  echo "List of existing NET ns in /run/netns/:"
+  [ -d /run/netns/ ] && ls /run/netns/
+  echo
+  echo "List of existing UTS ns in /run/utsns/:"
+  [ -d /run/utsns/ ] && ls /run/utsns/
+  echo
+  exit 0
+fi
+
+if [ ! -f "/run/netns/$1" ]; then
+  echo "Error: netns $1 does not exist."
+  exit 1
+fi
+
+if [ ! -f "/run/utsns/$1" ]; then
+  echo "Error: uts $1 does not exist."
+  exit 1
+fi
+
+paramns=$1
+shift
+nsenter --uts=/run/utsns/$paramns --net=/run/netns/$paramns $@
+
